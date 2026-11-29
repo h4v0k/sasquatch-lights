@@ -65,7 +65,7 @@ ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px}
 <div class="wrap">
 <header style="display:flex;flex-direction:column;gap:10px">
   <h1>Light <span>Tester</span></h1>
-  <p class="sub">Connects to the Mustang's light controllers and sends the documented commands. If a box changes color, its protocol is confirmed.</p>
+  <p class="sub">Connects to the Mustang's and the Jeep's light controllers and sends known command sets. If a box flashes, its protocol is confirmed. For boxes nothing flashes on (like a switch panel), Listen records what the box reports when you press its buttons.</p>
 </header>
 
 <div class="notice" id="unsupported" hidden>
@@ -73,16 +73,16 @@ ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px}
 </div>
 
 <div class="notice">
-  <p><strong>Bench test only.</strong> Run it parked, off public roads, with the lights not facing traffic. The test sends red and blue to check the protocol; the app itself never shows red or blue up front.</p>
+  <p><strong>Bench test only.</strong> Run it parked, off public roads, with the lights not facing traffic. The test sends red and blue to check the protocol; the app itself never shows red or blue up front. <b>Don't run Try every protocol on the switch panel</b>: guessed bytes could switch a channel (horn, lights). Use Listen for the panel.</p>
 </div>
 
 <section class="card">
   <h2>How to run it</h2>
   <ol>
-    <li>Close the OPT7 PLUS and HappyLighting apps (a box only takes one connection).</li>
-    <li>Tap <b>Connect a box</b> and pick it from the list. Repeat for each box.</li>
-    <li>Tap <b>Run test</b>. It goes red, green, blue, white, then off.</li>
-    <li>Nothing happened? Pick the next protocol in the list and run the test again.</li>
+    <li>Close the vendor apps (OPT7 PLUS, HappyLighting, Cool Motor, Switch panel). A box only takes one connection.</li>
+    <li>Tap <b>Connect a box</b> and pick it from the list. Not sure which one it is? Pick, then tap <b>Identify</b> (lights) or watch the log.</li>
+    <li><b>Lights:</b> tap <b>Try every protocol</b>. Watch the lights; when they flash red, green, blue, white, tap <b>That one worked</b>.</li>
+    <li><b>Switch panel:</b> tap <b>Listen</b>, then press each panel button on and off, one at a time, typing its number in <b>I'm pressing button</b> first.</li>
     <li>Tap <b>Copy log</b> and paste it to Claude.</li>
   </ol>
   <div class="row">
@@ -113,7 +113,8 @@ ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px}
         <label data-f="zoneLbl">Which light is this?</label>
         <select data-f="zone">
           <option value="">Not set</option>
-          <option>Headlights</option><option>Taillights</option><option>Underglow</option><option>Grille</option><option>Engine bay</option>
+          <optgroup label="Mustang"><option>Headlights</option><option>Taillights</option><option>Underglow</option><option>Grille</option><option>Engine bay</option><option>Interior</option></optgroup>
+          <optgroup label="Jeep"><option>Jeep rock lights</option><option>Jeep switch panel</option></optgroup>
         </select>
       </div>
       <div class="field">
@@ -127,6 +128,35 @@ ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px}
       <button type="button" data-a="off">Off</button>
       <button type="button" data-a="flash">Identify</button>
     </div>
+    <div class="row">
+      <button class="primary" type="button" data-a="tryall">Try every protocol</button>
+      <button type="button" data-a="worked" hidden>That one worked</button>
+      <button type="button" data-a="stoptry" hidden>Stop</button>
+    </div>
+    <p class="mono" data-f="tryNow" hidden></p>
+    <details>
+      <summary>Listen (switch panel, unknown boxes)</summary>
+      <div style="display:flex;flex-direction:column;gap:12px;padding-top:8px">
+        <p class="sub">Records every message the box sends back, and reads every readable value. Press the box's own buttons or remote while listening.</p>
+        <div class="row">
+          <button class="primary" type="button" data-a="listen">Listen</button>
+          <button type="button" data-a="readall">Read all values</button>
+        </div>
+        <div class="row">
+          <div class="field" style="flex:0 1 160px"><label data-f="markLbl">I'm pressing button</label><input type="text" inputmode="numeric" data-f="mark" placeholder="e.g. 3"></div>
+          <button type="button" data-a="markon">Now ON</button>
+          <button type="button" data-a="markoff">Now OFF</button>
+        </div>
+      </div>
+    </details>
+    <details>
+      <summary>Send raw bytes (when Claude asks)</summary>
+      <div style="display:flex;flex-direction:column;gap:12px;padding-top:8px">
+        <div class="field"><label data-f="rawChLbl">Characteristic</label><select data-f="rawCh"></select></div>
+        <div class="field"><label data-f="rawLbl">Bytes (hex)</label><input type="text" data-f="raw" placeholder="7e 00 04 f0 00 01 ff 00 ef" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        <button type="button" data-a="rawsend">Send</button>
+      </div>
+    </details>
     <div class="swatches" data-f="swatches"></div>
     <div class="field">
       <label data-f="briLbl">Brightness <span data-f="briVal">100</span>%</label>
@@ -179,9 +209,26 @@ ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px}
     'triones': { label: 'HappyLighting / Triones', write: ['ffd9', 'ffe9'], scaleRgb: true,
       on: () => h('cc 23 33'), off: () => h('cc 24 33'),
       color: (r, g, b) => [0x56, r, g, b, 0x00, 0xf0, 0xaa],
-      bri: null }
+      bri: null },
+    // Added 2026-11-29 for the Jeep (Cool Motor rock lights): other open-source families. Unverified.
+    'triones-ffe1': { label: 'Triones on ffe1', write: ['ffe1'], scaleRgb: true,
+      on: () => h('cc 23 33'), off: () => h('cc 24 33'),
+      color: (r, g, b) => [0x56, r, g, b, 0x00, 0xf0, 0xaa], bri: null },
+    'bjled': { label: 'BJ_LED / MohuanLED (ee01)', write: ['ee01'], scaleRgb: true,
+      on: () => h('69 96 02 01 01'), off: () => h('69 96 02 01 00'),
+      color: (r, g, b) => [0x69, 0x96, 0x05, 0x02, r, g, b], bri: null },
+    'sp110e': { label: 'SP110E (ffe1)', write: ['ffe1'], scaleRgb: true,
+      on: () => h('00 00 00 aa'), off: () => h('00 00 00 ab'),
+      color: (r, g, b) => [r, g, b, 0x1e], bri: null },
+    'elk-ffe1': { label: 'ELK commands on ffe1', write: ['ffe1', 'ffe9'],
+      on: () => h('7e 00 04 f0 00 01 ff 00 ef'), off: () => h('7e 00 04 00 00 00 ff 00 ef'),
+      color: (r, g, b) => [0x7e, 0x00, 0x05, 0x03, r, g, b, 0x00, 0xef],
+      bri: (i) => [0x7e, 0x00, 0x01, i, 0xff, 0x00, 0xff, 0x00, 0xef] },
+    'nus-elk': { label: 'ELK commands on Nordic UART', write: ['6e400002-b5a3-f393-e0a9-e50e24dcca9e'],
+      on: () => h('7e 00 04 f0 00 01 ff 00 ef'), off: () => h('7e 00 04 00 00 00 ff 00 ef'),
+      color: (r, g, b) => [0x7e, 0x00, 0x05, 0x03, r, g, b, 0x00, 0xef], bri: null }
   };
-  const ORDER = ['elk-generic', 'elk-v13', 'elk-dob', 'elk-ddm', 'elk-btc', 'melk', 'ledble', 'led-dash', 'triones'];
+  const ORDER = ['elk-generic', 'elk-v13', 'elk-dob', 'elk-ddm', 'elk-btc', 'melk', 'ledble', 'led-dash', 'triones', 'triones-ffe1', 'bjled', 'sp110e', 'elk-ffe1', 'nus-elk'];
   const guess = (name) => {
     const n = (name || '').toLowerCase();
     if (n.startsWith('elk-bledob') || n.startsWith('elk-bledom0e')) return 'elk-dob';
@@ -194,7 +241,14 @@ ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px}
     if (n.startsWith('led-') || n.startsWith('jackyled')) return 'led-dash';
     return 'elk-generic';
   };
-  const SERVICES = [0xfff0, 0xffe0, 0xffe5, 0xffd5, 0xffd0, 0xffe4, '6e400001-b5a3-f393-e0a9-e50e24dcca9e'];
+  // Web Bluetooth only shows services listed here, so cast a wide net (common cheap-controller UUIDs).
+  const SERVICES = [
+    0xfff0, 0xffe0, 0xffe5, 0xffd5, 0xffd0, 0xffe4, 0xff00, 0xff01, 0xff10, 0xff12, 0xffa0, 0xffb0, 0xffc0, 0xfee7, 0xfee9, 0xfeea,
+    0xee00, 0xee01, 0xae00, 0xae30, 0xa032, 0x1910, 0x1812, 0x180a, 0x180f, 0x00ff, 0xfd00, 0xfa00, 0xfe00, 0xf000, 0xab00, 0xcc00,
+    '6e400001-b5a3-f393-e0a9-e50e24dcca9e', '0000ffe0-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+    '0000fff0-0000-1000-8000-00805f9b34fc', 'f000ffc0-0451-4000-b000-000000000000', '0000ae00-0000-1000-8000-00805f9b34fb',
+    '5833ff01-9b8b-5191-6142-22a4536ef123', '0000a950-0000-1000-8000-00805f9b34fb'
+  ];
   const COLORS = [
     ['Red', 255, 0, 0], ['Green', 0, 255, 0], ['Blue', 0, 0, 255], ['White', 255, 255, 255],
     ['Amber', 255, 140, 0], ['Sasquatch', 140, 200, 40], ['Bronze', 224, 120, 40], ['Ice', 90, 190, 255]
@@ -243,8 +297,9 @@ ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px}
     const f = (n) => el.querySelector('[data-f="' + n + '"]');
     const name = device.name || '(no name)';
     f('name').textContent = name;
-    ['zone', 'proto', 'bri'].forEach((n) => { f(n).id = n + '-' + id; });
+    ['zone', 'proto', 'bri', 'mark', 'rawCh', 'raw'].forEach((n) => { f(n).id = n + '-' + id; });
     f('zoneLbl').htmlFor = 'zone-' + id; f('protoLbl').htmlFor = 'proto-' + id; f('briLbl').htmlFor = 'bri-' + id;
+    f('markLbl').htmlFor = 'mark-' + id; f('rawChLbl').htmlFor = 'rawCh-' + id; f('rawLbl').htmlFor = 'raw-' + id;
     ORDER.forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = DRIVERS[k].label; f('proto').appendChild(o); });
     f('proto').value = store.get('proto:' + device.id) || guess(name);
     f('zone').value = store.get('zone:' + device.id) || '';
@@ -290,6 +345,51 @@ ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px}
     }
     async function initDriver() { const d = driver(); if (d.init) for (const c of d.init) { await write(c, d); await sleep(1000); } }
 
+    // Runs the red/green/blue/white test through every protocol whose write characteristic this box has.
+    async function tryAll() {
+      const keys = ORDER.filter((k) => DRIVERS[k].write.some((u) => st.chars[u]));
+      if (!keys.length) { log(name + ': none of the known protocols fit this box (no matching characteristic). Use Listen and copy the log.'); return; }
+      st.tryStop = false;
+      el.querySelector('[data-a="worked"]').hidden = false; el.querySelector('[data-a="stoptry"]').hidden = false; f('tryNow').hidden = false;
+      log(name + ': trying ' + keys.length + ' protocols: ' + keys.join(', '));
+      for (let round = 0; round < 2 && !st.tryStop; round++) {
+        for (const k of keys) {
+          if (st.tryStop || st.dead) break;
+          const d = DRIVERS[k];
+          st.tryKey = k;
+          f('tryNow').textContent = 'Now trying: ' + d.label;
+          log(name + ': trying ' + d.label);
+          await st.busy;
+          if (d.init) for (const c of d.init) { await write(c, d); await sleep(600); }
+          await write(d.on(), d);
+          for (const [, r, g, b] of COLORS.slice(0, 4)) { if (st.tryStop) break; await sendColor(r, g, b, d); await sleep(700); }
+          if (!st.tryStop) await sleep(2500); // time to tap "That one worked" before the next protocol starts
+        }
+      }
+      el.querySelector('[data-a="worked"]').hidden = true; el.querySelector('[data-a="stoptry"]').hidden = true; f('tryNow').hidden = true;
+      if (!st.tryStop) log(name + ': went through every protocol twice with no confirmation. Copy the log for Claude.');
+    }
+    async function listen() {
+      const subs = Object.entries(st.chars).filter(([, c]) => c.properties.notify || c.properties.indicate);
+      if (!subs.length) { log(name + ': this box has no notify characteristics, so it can\'t report button presses here.'); return; }
+      for (const [u, c] of subs) {
+        if (st.listening && st.listening.has(u)) continue;
+        try {
+          await c.startNotifications();
+          c.addEventListener('characteristicvaluechanged', (ev) => log(name + ' ' + u + ' -> ' + hex(new Uint8Array(ev.target.value.buffer))));
+          (st.listening = st.listening || new Set()).add(u);
+          log(name + ': listening on ' + u);
+        } catch (e) { log(name + ': can\'t listen on ' + u + ': ' + e.message); }
+      }
+    }
+    async function readAll() {
+      for (const [u, c] of Object.entries(st.chars)) {
+        if (!c.properties.read) continue;
+        try { const v = await c.readValue(); const b = new Uint8Array(v.buffer); log(name + ' read ' + u + ' = ' + hex(b) + '  "' + String.fromCharCode(...b).replace(/[^\x20-\x7e]/g, '.') + '"'); }
+        catch (e) { log(name + ': read ' + u + ' failed: ' + e.message); }
+      }
+    }
+
     f('proto').addEventListener('change', () => { store.set('proto:' + device.id, f('proto').value); log(name + ' protocol set to ' + driver().label); run(initDriver); });
     f('bri').addEventListener('input', () => { f('briVal').textContent = f('bri').value; });
     f('bri').addEventListener('change', () => run(async () => {
@@ -316,6 +416,26 @@ ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px}
         await write(d.on(), d);
         for (let i = 0; i < 3; i++) { await write(d.off(), d); await sleep(600); await write(d.on(), d); await sendColor(255, 255, 255, d); await sleep(600); }
       });
+      if (act === 'tryall') tryAll();
+      if (act === 'stoptry') { st.tryStop = true; }
+      if (act === 'worked') {
+        if (st.tryKey) { f('proto').value = st.tryKey; store.set('proto:' + device.id, st.tryKey); log('*** ' + name + ': WORKED with ' + DRIVERS[st.tryKey].label + ' ***'); }
+        st.tryStop = true;
+      }
+      if (act === 'listen') run(listen);
+      if (act === 'readall') run(readAll);
+      if (act === 'markon' || act === 'markoff') log('--- ' + name + ': button ' + (f('mark').value || '?') + ' now ' + (act === 'markon' ? 'ON' : 'OFF') + ' ---');
+      if (act === 'rawsend') run(async () => {
+        const ch = st.chars[f('rawCh').value];
+        const bytes = (f('raw').value.match(/[0-9a-f]{2}/gi) || []).map((x) => parseInt(x, 16));
+        if (!ch || !bytes.length) { log(name + ': pick a characteristic and enter hex bytes.'); return; }
+        const data = new Uint8Array(bytes);
+        try {
+          if (ch.properties.writeWithoutResponse && ch.writeValueWithoutResponse) await ch.writeValueWithoutResponse(data);
+          else await ch.writeValue(data);
+          log(name + ' RAW ' + short(ch.uuid) + ' <- ' + hex(data));
+        } catch (e) { log(name + ': raw write failed: ' + e.message); }
+      });
       if (act === 'disconnect') { st.dead = true; try { device.gatt.disconnect(); } catch (e) {} cards.delete(device.id); el.remove(); log(name + ': removed.'); }
     });
     device.addEventListener('gattserverdisconnected', () => { if (!cards.has(device.id)) return; cards.delete(device.id); st.dead = true; setControls(false); setStatus('Disconnected', 'st-bad'); log(name + ': disconnected. Remove it and connect again.'); });
@@ -337,6 +457,10 @@ ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px}
           found.push(short(s.uuid) + ': ' + list.join(' '));
         }
         f('chars').textContent = found.join(' · ') || 'No services found';
+        for (const [u, c] of Object.entries(st.chars)) {
+          if (!(c.properties.write || c.properties.writeWithoutResponse)) continue;
+          const o = document.createElement('option'); o.value = u; o.textContent = u; f('rawCh').appendChild(o);
+        }
         log(name + ' services: ' + (found.join(' | ') || 'none (not in the allowed list?)'));
         setStatus('Connected', 'st-ok');
         setControls(true);
