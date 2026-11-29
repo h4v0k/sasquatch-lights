@@ -1,7 +1,7 @@
 import { rulesFor, type ColorId, type RegionRules, type ZoneId } from '../rules';
 import { hsvToRgb, rgbOf, type Rgb } from './colors';
 
-export const ZONES: ZoneId[] = ['head', 'tail', 'under', 'grille', 'engine'];
+export const ZONES: ZoneId[] = ['head', 'tail', 'under', 'grille', 'engine', 'interior'];
 
 /** Front-facing zones: red or blue there reads as police lights (FS 316.2397), so it is always blocked. */
 export const FRONT_ZONES: ZoneId[] = ['head', 'grille', 'under'];
@@ -12,6 +12,7 @@ export const ZONE_LABEL: Record<ZoneId, string> = {
   under: 'Underglow',
   grille: 'Grille',
   engine: 'Engine bay',
+  interior: 'Interior',
 };
 
 /** Which car view best shows each zone. */
@@ -21,6 +22,7 @@ export const ZONE_VIEW: Record<ZoneId, 'side' | 'front' | 'rear'> = {
   under: 'side',
   grille: 'front',
   engine: 'front',
+  interior: 'rear', // top-down view into the cabin
 };
 
 /** v1 is solid colors only (no effects). */
@@ -32,18 +34,29 @@ const z = (on: boolean, color: ColorId, brightness = 100): Zone => ({ on, color,
 export const ROAD_ID = 'road';
 
 export const SEED_MODES: Mode[] = [
-  { id: 'road', name: 'Road', builtin: true, zones: { head: z(true, 'white'), tail: z(true, 'red'), under: z(false, 'olive', 60), grille: z(false, 'white'), engine: z(false, 'white') } },
-  { id: 'show', name: 'Show', builtin: true, zones: { head: z(true, 'olive'), tail: z(true, 'olive'), under: z(true, 'olive'), grille: z(true, 'olive', 90), engine: z(true, 'bronze') } },
-  { id: 'glow', name: 'Night Glow', builtin: true, zones: { head: z(true, 'white', 30), tail: z(true, 'red', 35), under: z(true, 'olive', 45), grille: z(false, 'olive'), engine: z(false, 'bronze') } },
-  { id: 'cruise', name: 'Cruise', zones: { head: z(true, 'white'), tail: z(true, 'red'), under: z(true, 'olive', 60), grille: z(false, 'white'), engine: z(false, 'olive') } },
-  { id: 'bronze', name: 'Bronze Age', zones: { head: z(true, 'bronze'), tail: z(true, 'bronze'), under: z(true, 'bronze'), grille: z(true, 'bronze'), engine: z(true, 'bronze') } },
+  { id: 'road', name: 'Road', builtin: true, zones: { head: z(true, 'white'), tail: z(true, 'red'), under: z(false, 'olive', 60), grille: z(false, 'white'), engine: z(false, 'white'), interior: z(true, 'white', 25) } },
+  { id: 'show', name: 'Show', builtin: true, zones: { head: z(true, 'olive'), tail: z(true, 'olive'), under: z(true, 'olive'), grille: z(true, 'olive', 90), engine: z(true, 'bronze'), interior: z(true, 'olive', 80) } },
+  { id: 'glow', name: 'Night Glow', builtin: true, zones: { head: z(true, 'white', 30), tail: z(true, 'red', 35), under: z(true, 'olive', 45), grille: z(false, 'olive'), engine: z(false, 'bronze'), interior: z(true, 'olive', 40) } },
+  { id: 'cruise', name: 'Cruise', zones: { head: z(true, 'white'), tail: z(true, 'red'), under: z(true, 'olive', 60), grille: z(false, 'white'), engine: z(false, 'olive'), interior: z(true, 'olive', 40) } },
+  { id: 'bronze', name: 'Bronze Age', zones: { head: z(true, 'bronze'), tail: z(true, 'bronze'), under: z(true, 'bronze'), grille: z(true, 'bronze'), engine: z(true, 'bronze'), interior: z(true, 'bronze') } },
 ];
 
 export const blankMode = (): Mode => ({
   id: 'draft',
   name: '',
-  zones: { head: z(true, 'white'), tail: z(true, 'red'), under: z(true, 'olive'), grille: z(true, 'olive'), engine: z(true, 'olive') },
+  zones: { head: z(true, 'white'), tail: z(true, 'red'), under: z(true, 'olive'), grille: z(true, 'olive'), engine: z(true, 'olive'), interior: z(true, 'olive', 60) },
 });
+
+/**
+ * Fills in any zone a saved mode is missing (modes saved before a zone existed, e.g. Interior added
+ * 2026-11-29). Seed modes get their seeded value; custom modes get the zone off.
+ */
+export function withAllZones(m: Mode): Mode {
+  const seed = SEED_MODES.find((x) => x.id === m.id);
+  const zones = { ...m.zones };
+  for (const k of ZONES) if (!zones[k]) zones[k] = seed?.zones[k] ?? z(false, 'olive', 60);
+  return { ...m, zones };
+}
 
 /** True when the Road lock would leave this mode exactly as it is (nothing snaps). */
 export function modeMeetsRoadLock(m: Mode, rules: RegionRules | null): boolean {

@@ -73,3 +73,15 @@ Status reply (12 bytes, on notify): `66 04 PP MM 20 SS RR GG BB WW 03 99` — PP
 
 ## Name collision
 `LEDBLE*` matches both families. Default to ELK for LEDBLE and let the user switch per device.
+
+## Interior ambient (NOT YET KNOWN, added 2026-11-29)
+
+Ambient kit going in 2026-11-30; the installer picks the brand (not Opt7). The zone already exists in the app (`interior`, listed in `PLANNED_ZONES`), so it shows in Garage, modes and the Builder with no controller.
+
+After install:
+1. Scan with `tools/lights-test.html` (or nRF Connect) and note the advertised name, services and write characteristic.
+2. If it matches an existing driver (ELK, Triones, MELK, LEDBLE, LED-), assign it to Interior in Setup and add it to `KNOWN_CONTROLLERS`.
+3. If not, capture the vendor app's writes (Android HCI snoop log → Wireshark), add a driver in `src/protocol/`, and test it here.
+4. Then drop `interior` from `PLANNED_ZONES`.
+
+Some ambient kits are addressable/multi-zone (dash, doors, footwells on separate channels). If so, decide then whether Interior stays one zone or splits.

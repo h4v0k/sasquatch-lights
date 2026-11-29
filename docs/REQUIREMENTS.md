@@ -10,11 +10,12 @@ Status as of 2026-10-19. Mockup: Design canvas "Sasquatch Lights" on claude.ai (
 | Underglow | OPT7 Aura Pro RGB aluminum underglow (Amazon B07NSNKQJV) | OPT7 PLUS app, own box | ELK-BLEDOM |
 | Grille | OPT7 Aura Pro RGB grille accent (B07NSGQ4DG) | OPT7 PLUS app, own box | ELK-BLEDOM |
 | Engine bay | OPT7 Aura Pro RGB car hood accent (B0DVYHFFCK) | OPT7 PLUS app, own box | ELK-BLEDOM |
+| Interior | Ambient kit, installing 2026-11-30; brand picked by the installer (not Opt7) | Unknown | Unknown: capture after install, like the taillights |
 
 All Opt7 kits are plain RGB (one color per box at a time), not addressable. Each box also has an RF remote. OPT7 PLUS (developer "W Group") shows devices named ELK-BLEDOM in its App Store screenshots, which is the basis for the ELK assumption. Heritage X controller count (one box for both headlights, or one per side) is unknown until install.
 
 ## Must have (v1)
-1. Five zones: headlights, taillights, underglow, grille, engine bay. Each has power, color, brightness.
+1. Zones: headlights, taillights, underglow, grille, engine bay, interior. Each has power, color, brightness. Interior is designed ahead of its controller (`PLANNED_ZONES` in `src/model/known.ts`): it shows in the app and saves in modes now; it drives real lights once a controller is assigned in Setup and its driver confirmed.
 2. Color: 11 presets (White, Amber, Red, Sasquatch green, Bronze, Green, Cyan, Ice blue, Blue, Purple, Pink) plus a custom picker.
 3. Color sync: one switch makes a color pick apply to every zone (red/blue never copied to the front zones). Off while the Road lock is active. Garage also has a Match all lights wheel: one solid color on every light (red/blue left out so the front can match).
 4. Modes: Road, Show, Night Glow built in; build, save, rename and delete custom modes.

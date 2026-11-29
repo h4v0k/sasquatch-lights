@@ -20,6 +20,7 @@ Not legal advice. Based on a reading of Florida Statutes chapter 316 on 2026-10-
 | Underglow | Any steady color except red or blue | unsettled | No statute covers underglow. FS 316.2397(1),(2),(7): no red, red/white or blue visible from the front, blue banned for non-exempt vehicles, no flashing |
 | Grille | Any steady color except red or blue | unsettled | Same as underglow (front-facing, so red/blue matters most here) |
 | Engine bay | Any steady color except red or blue | unsettled | Same; hidden under the hood while driving |
+| Interior | Any steady color except red or blue, 60% max | conservative | No statute on cabin ambient light. Convertible: with the top down it's visible from outside, so it gets the accent rule (316.2397). The 60% cap is our own guess to keep glare off the windshield and the driver's eyes at night, not law. Red interior is fine parked |
 
 Flashing, strobing and color cycling count as flashing (316.2397(7)); v1 has solid colors only. The earlier 60% underglow cap and grille/engine-off rules were cautious guesses with no statute behind them and were dropped on 2026-10-26.
 

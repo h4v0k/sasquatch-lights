@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { Assigned } from './engine/packets';
-import { editZone, effectiveMode, matchAll, SEED_MODES, ZONES, type Mode, type Zone } from './model/modes';
+import { editZone, effectiveMode, matchAll, SEED_MODES, withAllZones, ZONES, type Mode, type Zone } from './model/modes';
 import type { Rgb } from './model/colors';
 import { knownFor } from './model/known';
 import { rulesFor, type ColorId, type ZoneId } from './rules';
@@ -164,13 +164,15 @@ export const useStore = create<State & Actions>()(
     }),
     {
       name: 'sasquatch-lights',
-      version: 5,
+      version: 6,
       storage: createJSONStorage(() => AsyncStorage),
       // Parade is never saved: a relaunch always comes back in Auto.
       partialize: (s) => ({ modes: s.modes, activeId: s.activeId, sync: s.sync, devices: s.devices, skippedKnown: s.skippedKnown, lightsLocked: s.lightsLocked, lockMode: s.lockMode === 'parade' ? 'auto' : s.lockMode }),
       migrate: (persisted) => {
-        const { roadLock: _old, ...rest } = (persisted ?? {}) as { roadLock?: boolean } & Record<string, unknown>;
-        return { skippedKnown: [], lightsLocked: false, lockMode: 'auto', ...rest } as never;
+        const { roadLock: _old, ...rest } = (persisted ?? {}) as { roadLock?: boolean; modes?: Mode[] } & Record<string, unknown>;
+        // v6: Interior zone added; saved modes get it filled in.
+        const modes = Array.isArray(rest.modes) ? (rest.modes as Mode[]).map(withAllZones) : undefined;
+        return { skippedKnown: [], lightsLocked: false, lockMode: 'auto', ...rest, ...(modes ? { modes } : {}) } as never;
       },
     },
   ),

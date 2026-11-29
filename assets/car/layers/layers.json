@@ -6,7 +6,8 @@
    "under",
    "head",
    "tail",
-   "grille"
+   "grille",
+   "interior"
   ]
  },
  "front": {
@@ -24,7 +25,8 @@
   "height": 690,
   "zones": [
    "under",
-   "tail"
+   "tail",
+   "interior"
   ]
  }
 }

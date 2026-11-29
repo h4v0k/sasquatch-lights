@@ -1,6 +1,6 @@
 // Road lock rules as data. Not legal advice; see docs/ROAD-LOCK.md for sources and confidence.
 
-export type ZoneId = 'head' | 'tail' | 'under' | 'grille' | 'engine';
+export type ZoneId = 'head' | 'tail' | 'under' | 'grille' | 'engine' | 'interior';
 export type ColorId =
   | 'white' | 'amber' | 'red' | 'olive' | 'bronze' | 'green' | 'cyan' | 'ice' | 'blue' | 'purple' | 'pink' | 'custom';
 
@@ -41,6 +41,9 @@ export const BASELINE: RegionRules = {
     under: accent('Any steady color except red or blue'),
     grille: accent('Any steady color except red or blue'),
     engine: accent('Any steady color except red or blue'),
+    // Convertible: with the top down the cabin glow is seen from outside, so it gets the accent rule,
+    // plus a brightness cap so it can't glare the driver or the windshield at night.
+    interior: { allowed: true, palette: 'noPolice', maxBrightness: 60, note: 'Any steady color except red or blue, 60% max', confidence: 'conservative' },
   },
 };
 

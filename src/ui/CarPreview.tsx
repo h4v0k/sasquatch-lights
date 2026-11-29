@@ -17,6 +17,7 @@ const L = {
       head: require('../../assets/car/layers/side-head.png'),
       tail: require('../../assets/car/layers/side-tail.png'),
       grille: require('../../assets/car/layers/side-grille.png'),
+      interior: require('../../assets/car/layers/side-interior.png'),
     },
     spill: require('../../assets/car/layers/side-underspill.png'),
     hot: { head: require('../../assets/car/layers/side-head-hot.png'), tail: require('../../assets/car/layers/side-tail-hot.png') },
@@ -39,6 +40,7 @@ const L = {
     zones: {
       under: require('../../assets/car/layers/rear-under.png'),
       tail: require('../../assets/car/layers/rear-tail.png'),
+      interior: require('../../assets/car/layers/rear-interior.png'),
     },
     spill: require('../../assets/car/layers/rear-underspill.png'),
     hot: { tail: require('../../assets/car/layers/rear-tail-hot.png') },
@@ -52,7 +54,7 @@ const L = {
   hot: Partial<Record<ZoneId, ImageSourcePropType>>;
 }>;
 
-const ORDER_OVER: ZoneId[] = ['engine', 'grille', 'head', 'tail'];
+const ORDER_OVER: ZoneId[] = ['interior', 'engine', 'grille', 'head', 'tail'];
 
 /** The black stage is the same shape for every view, so switching views doesn't jump the page. */
 const STAGE_ASPECT = 1.5;

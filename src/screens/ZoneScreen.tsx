@@ -2,7 +2,7 @@ import { Slider } from '../ui/Slider';
 import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { colorName } from '../model/colors';
-import { knownFor } from '../model/known';
+import { knownFor, PLANNED_ZONES } from '../model/known';
 import { FRONT_ZONES, ZONE_LABEL, ZONE_VIEW } from '../model/modes';
 import { type ZoneId } from '../rules';
 import { activeRules, selectEffective, useStore } from '../store';
@@ -84,7 +84,9 @@ export function ZoneScreen({ zone }: { zone: ZoneId }) {
       <Text style={T.small}>
         {devices.length
           ? `Controller${devices.length > 1 ? 's' : ''}: ${devices.map((d) => knownFor(d.name)?.label ?? d.name ?? d.deviceId).join(', ')}`
-          : 'No controller set up for this light yet. Add one in Setup.'}
+          : PLANNED_ZONES.includes(zone)
+            ? 'Controller not picked yet. Colors you set here are saved in your modes and go to the lights once its controller is added in Setup.'
+            : 'No controller set up for this light yet. Add one in Setup.'}
       </Text>
     </ScrollView>
     </ScrollLock.Provider>

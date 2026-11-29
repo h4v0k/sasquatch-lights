@@ -1,7 +1,8 @@
 import { diffJobs, fullDrive, jobsFor } from './engine/packets';
 import { hueToRgb } from './model/colors';
 import { rgbOf } from './model/colors';
-import { applyFrontFloor, clampToRules, editZone, effectiveMode, isPoliceColor, matchAll, modeMeetsRoadLock, SEED_MODES, snapOffPolice, ZONES } from './model/modes';
+import { applyFrontFloor, clampToRules, editZone, effectiveMode, isPoliceColor, matchAll, modeMeetsRoadLock, SEED_MODES, snapOffPolice, withAllZones, ZONES } from './model/modes';
+import { shownZones } from './model/known';
 import { driverById, guessDriver, packetsFor, parseTrionesStatus, TRIONES } from './protocol';
 import { ENGAGE_MPH, newTracker, onReading, onTick, RELEASE_MS } from './roadlock/motion';
 import { stateCode } from './roadlock/region';
@@ -340,5 +341,26 @@ describe('reconnect finder scan budget', () => {
     expect(ok).toBe(MAX_SCANS_PER_WINDOW);
     expect(MAX_SCANS_PER_WINDOW).toBeLessThan(5);
     expect(scanBudget(starts, SCAN_WINDOW_MS).ok).toBe(true);
+  });
+});
+
+describe('Interior zone (controller not picked yet)', () => {
+  test('is shown with no controller assigned, so modes can be designed ahead', () => {
+    expect(shownZones([])).toContain('interior');
+    expect(shownZones([])).not.toContain('head');
+  });
+  test('Road lock: no red or blue, capped at 60%', () => {
+    const m = clampToRules(editZone(mode('show'), 'interior', { color: 'blue', brightness: 100 }, false), FL);
+    expect(isPoliceColor(rgbOf(m.zones.interior.color, m.zones.interior.custom))).toBe(false);
+    expect(m.zones.interior.brightness).toBe(60);
+  });
+  test('red interior is fine parked (not a front zone)', () => {
+    const m = effectiveMode(SEED_MODES.map((x) => (x.id === 'show' ? editZone(x, 'interior', { color: 'red' }, false) : x)), 'show', false, FL);
+    expect(m.zones.interior.color).toBe('red');
+  });
+  test('modes saved before Interior existed get it filled in', () => {
+    const { interior: _i, ...old } = mode('show').zones;
+    expect(withAllZones({ ...mode('show'), zones: old as never }).zones.interior).toEqual(mode('show').zones.interior);
+    expect(withAllZones({ id: 'm1', name: 'Mine', zones: old as never }).zones.interior.on).toBe(false);
   });
 });
