@@ -5,6 +5,7 @@ import type { Assigned } from './engine/packets';
 import { editZone, effectiveMode, matchAll, SEED_MODES, withAllZones, ZONES, type Mode, type Zone } from './model/modes';
 import type { Rgb } from './model/colors';
 import { knownFor } from './model/known';
+import { JEEP_DEFAULT, jeepEffective, type JeepState, type VehicleId } from './model/jeep';
 import { rulesFor, type ColorId, type ZoneId } from './rules';
 
 import { lockActive, type LocationStatus, type LockMode, type Motion } from './roadlock/lock';
@@ -21,6 +22,9 @@ type State = {
   /** Pairing locked: the app only reconnects to the saved controllers and never scans for new ones. */
   lightsLocked: boolean;
   lockMode: LockMode;
+  /** Which vehicle the Lights tab shows. */
+  vehicle: VehicleId;
+  jeep: JeepState;
   // live
   motion: Motion;
   regionCode: string | null;
@@ -43,6 +47,9 @@ type Actions = {
   matchAllLights(color: ColorId, custom: Rgb): void;
   setRegion(code: string | null): void;
   setLocation(s: LocationStatus): void;
+  setVehicle(v: VehicleId): void;
+  editJeepUnder(patch: Partial<Zone>): void;
+  setJeepSwitch(id: string, on: boolean): void;
 };
 
 /** The rules in force right now: null when the Road lock isn't active; the baseline when the state has no rule set. */
@@ -63,6 +70,8 @@ export const useStore = create<State & Actions>()(
       motion: { moving: false, mph: null, source: 'none' },
       regionCode: null,
       location: 'starting',
+      vehicle: 'mustang',
+      jeep: JEEP_DEFAULT,
 
       setActive(id) {
         const s = get();
@@ -161,13 +170,24 @@ export const useStore = create<State & Actions>()(
       setLocation(location) {
         set({ location });
       },
+      setVehicle(vehicle) {
+        set({ vehicle });
+      },
+      editJeepUnder(patch) {
+        const j = get().jeep;
+        set({ jeep: { ...j, under: { ...j.under, ...patch } } });
+      },
+      setJeepSwitch(id, on) {
+        const j = get().jeep;
+        set({ jeep: { ...j, switches: j.switches.map((x) => (x.id === id ? { ...x, on } : x)) } });
+      },
     }),
     {
       name: 'sasquatch-lights',
       version: 6,
       storage: createJSONStorage(() => AsyncStorage),
       // Parade is never saved: a relaunch always comes back in Auto.
-      partialize: (s) => ({ modes: s.modes, activeId: s.activeId, sync: s.sync, devices: s.devices, skippedKnown: s.skippedKnown, lightsLocked: s.lightsLocked, lockMode: s.lockMode === 'parade' ? 'auto' : s.lockMode }),
+      partialize: (s) => ({ modes: s.modes, activeId: s.activeId, sync: s.sync, devices: s.devices, skippedKnown: s.skippedKnown, lightsLocked: s.lightsLocked, lockMode: s.lockMode === 'parade' ? 'auto' : s.lockMode, vehicle: s.vehicle, jeep: s.jeep }),
       migrate: (persisted) => {
         const { roadLock: _old, ...rest } = (persisted ?? {}) as { roadLock?: boolean; modes?: Mode[] } & Record<string, unknown>;
         // v6: Interior zone added; saved modes get it filled in.
@@ -180,4 +200,8 @@ export const useStore = create<State & Actions>()(
 
 export function selectEffective(s: Pick<State, 'modes' | 'activeId' | 'lockMode' | 'motion' | 'location' | 'regionCode'>): Mode {
   return effectiveMode(s.modes, s.activeId, lockActive(s), rulesFor(s.regionCode));
+}
+
+export function selectJeep(s: Pick<State, 'jeep' | 'lockMode' | 'motion' | 'location' | 'regionCode'>): JeepState {
+  return jeepEffective(s.jeep, activeRules(s));
 }

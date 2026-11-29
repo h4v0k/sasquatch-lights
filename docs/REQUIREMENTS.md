@@ -36,3 +36,13 @@ All Opt7 kits are plain RGB (one color per box at a time), not addressable. Each
 ## Distribution
 - Android proven on the car 2026-10-26; havok is enrolling in the Apple Developer Program ($99/yr) for his own iPhone.
 - Android: APK sideloaded from the `android-latest` release. iPhone: TestFlight (internal testing), built in CI (docs/IOS.md).
+
+## Jeep (added 2026-11-29)
+havok's 2016 Jeep Wrangler JKU. A Mustang / Jeep switch at the top of the Lights tab (`VehicleSwitch` in `App.tsx`); the Jeep screen is `src/screens/JeepGarage.tsx`, its model `src/model/jeep.ts`. Modes stay Mustang-only for now.
+
+| Light | Product | Control | Protocol |
+|---|---|---|---|
+| Underglow | Auxbeam RGB rock lights | Bluetooth app (older kits: HappyLighting; newer: Cool Motor) | Triones if HappyLighting (driver exists); unknown if Cool Motor. Assign in Setup as "Jeep underglow" |
+| Front 7" lights, alley lights | Auxbeam wireless switch panel | Panel (model TBD) | Unknown, not public. On/off switches designed ahead; nothing is sent until a driver exists (`JEEP_PANEL_CONNECTED`) |
+
+The preview is a stand-in until there's a Jeep photo to cut out like the Mustang's.

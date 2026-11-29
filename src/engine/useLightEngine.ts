@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { selectEffective, useStore } from '../store';
+import { jeepJobs } from '../model/jeep';
+import { selectEffective, selectJeep, useStore } from '../store';
 import type { LightTransport } from '../transport/types';
 import { diffJobs, jobsFor } from './packets';
 
@@ -17,7 +18,7 @@ export function useLightEngine(transport: LightTransport) {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         const s = useStore.getState();
-        const jobs = diffJobs(jobsFor(selectEffective(s), s.devices), last.current);
+        const jobs = diffJobs([...jobsFor(selectEffective(s), s.devices), ...jeepJobs(selectJeep(s), s.devices)], last.current);
         for (const j of jobs) {
           const prev = chains.get(j.deviceId) ?? Promise.resolve();
           chains.set(

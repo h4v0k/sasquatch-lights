@@ -10,6 +10,8 @@ import type { ZoneId } from './rules';
 import { Builder } from './screens/Builder';
 import { Devices } from './screens/Devices';
 import { Garage, type GaragePage } from './screens/Garage';
+import { JeepGarage } from './screens/JeepGarage';
+import { VEHICLE_LABEL, type VehicleId } from './model/jeep';
 import { MatchAll } from './screens/MatchAll';
 import { Modes } from './screens/Modes';
 import { RoadLock } from './screens/RoadLock';
@@ -33,6 +35,7 @@ export default function App() {
   useAutoAssignKnown(transport);
 
   const [route, setRoute] = useState<Route>({ tab: 'garage' });
+  const vehicle = useStore((s) => s.vehicle);
   const back = route.zone || route.builder || route.page ? () => setRoute({ tab: route.tab }) : null;
 
   useEffect(() => {
@@ -55,6 +58,7 @@ export default function App() {
       <StatusBar style="light" />
       <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top', 'left', 'right', 'bottom']}>
         <Header title={title} onBack={back} home={!back && route.tab === 'garage'} />
+        {!back && route.tab === 'garage' ? <VehicleSwitch /> : null}
         <View style={{ flex: 1 }}>
           {route.zone ? (
             <ZoneScreen zone={route.zone} />
@@ -64,6 +68,8 @@ export default function App() {
             <MatchAll />
           ) : route.builder ? (
             <Builder editId={route.builder.editId} done={() => setRoute({ tab: 'modes' })} />
+          ) : route.tab === 'garage' && vehicle === 'jeep' ? (
+            <JeepGarage />
           ) : route.tab === 'garage' ? (
             <Garage openZone={(zone) => setRoute({ tab: 'garage', zone })} openPage={(page) => setRoute({ tab: 'garage', page })} openModes={() => setRoute({ tab: 'modes' })} />
           ) : route.tab === 'modes' ? (
@@ -139,6 +145,31 @@ function Header({ title, onBack, home }: { title: string; onBack: (() => void) |
           <Icon name="shield-checkmark" size={26} color={C.ok} />
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/** Mustang / Jeep toggle at the top of the Lights tab. */
+function VehicleSwitch() {
+  const vehicle = useStore((s) => s.vehicle);
+  const setVehicle = useStore((s) => s.setVehicle);
+  return (
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', marginHorizontal: S.lg, marginBottom: S.sm, padding: 4, gap: 4, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
+      {(['mustang', 'jeep'] as VehicleId[]).map((v) => {
+        const sel = v === vehicle;
+        return (
+          <Pressable
+            key={v}
+            onPress={() => setVehicle(v)}
+            accessibilityRole="tab"
+            accessibilityLabel={VEHICLE_LABEL[v]}
+            accessibilityState={{ selected: sel }}
+            style={{ flex: 1, minHeight: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? C.accent : 'transparent' }}
+          >
+            <Text style={{ fontSize: 17, fontWeight: '700', color: sel ? C.onAccent : C.text }}>{VEHICLE_LABEL[v]}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

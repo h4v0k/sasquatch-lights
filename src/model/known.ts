@@ -50,6 +50,6 @@ export const PLANNED_ZONES: ZoneId[] = ['interior'];
  */
 export function shownZones(devices: Assigned[]): ZoneId[] {
   const known = new Set<ZoneId>([...Object.values(KNOWN_CONTROLLERS).map((k) => k.zone), ...PLANNED_ZONES]);
-  for (const d of devices) known.add(d.zone);
+  for (const d of devices) if ((d.vehicle ?? 'mustang') === 'mustang') known.add(d.zone);
   return ZONES.filter((z) => known.has(z));
 }

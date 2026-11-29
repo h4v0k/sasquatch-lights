@@ -4,7 +4,7 @@ import type { Mode } from '../model/modes';
 import type { ZoneId } from '../rules';
 
 /** A controller the user has assigned to a zone. One zone can have several (e.g. left and right headlights). */
-export type Assigned = { deviceId: string; name: string | null; zone: ZoneId; driverId?: string };
+export type Assigned = { deviceId: string; name: string | null; zone: ZoneId; driverId?: string; /** Missing = Mustang. */ vehicle?: 'mustang' | 'jeep' };
 
 export type Job = { deviceId: string; driver: LightDriver; packets: Bytes[] };
 
@@ -24,7 +24,7 @@ export function fullDrive([r, g, b]: Rgb): Rgb {
 
 /** Pure: the packets every assigned controller needs to show `mode`. */
 export function jobsFor(mode: Mode, devices: Assigned[]): Job[] {
-  return devices.map((a) => {
+  return devices.filter((a) => (a.vehicle ?? 'mustang') === 'mustang').map((a) => {
     const z = mode.zones[a.zone];
     const driver = driverFor(a);
     return { deviceId: a.deviceId, driver, packets: packetsFor(driver, { on: z.on, rgb: fullDrive(rgbOf(z.color, z.custom)), brightness: z.brightness }) };

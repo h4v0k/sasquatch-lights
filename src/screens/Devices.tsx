@@ -66,7 +66,7 @@ export function Devices({ transport }: { transport: LightTransport }) {
                     style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, paddingVertical: S.md, paddingHorizontal: S.lg, minHeight: 64 }}
                   >
                     <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={T.strong}>{knownFor(d.name)?.label ?? ZONE_LABEL[d.zone]}</Text>
+                      <Text style={T.strong}>{d.vehicle === 'jeep' ? 'Jeep underglow' : knownFor(d.name)?.label ?? ZONE_LABEL[d.zone]}</Text>
                       <LinkLine state={transport.stateOf(d.deviceId)} />
                     </View>
                     <Icon name={open ? 'chevron-up' : 'chevron-down'} color={C.muted} size={20} />
@@ -74,7 +74,7 @@ export function Devices({ transport }: { transport: LightTransport }) {
                   {open ? (
                     <View style={{ paddingHorizontal: S.lg, paddingBottom: S.lg, gap: S.md }}>
                       <Text style={T.sub}>Bluetooth name: {d.name ?? d.deviceId}</Text>
-                      <Text style={T.sub}>Runs: {ZONE_LABEL[d.zone]}</Text>
+                      <Text style={T.sub}>Runs: {d.vehicle === 'jeep' ? 'Jeep underglow' : ZONE_LABEL[d.zone]}</Text>
                       <Text style={T.sub}>Command set (change only if the light ignores the app):</Text>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
                         {DRIVERS.map((dr) => (
@@ -141,6 +141,10 @@ export function Devices({ transport }: { transport: LightTransport }) {
                         setPickZoneFor(null);
                       }} />
                     ))}
+                    <Btn label="Jeep underglow" kind="chip" onPress={() => {
+                      s.assignDevice({ deviceId: f.id, name: f.name, zone: 'under', vehicle: 'jeep' });
+                      setPickZoneFor(null);
+                    }} />
                   </View>
                 ) : (
                   <View style={{ flexDirection: 'row', gap: S.sm, flexWrap: 'wrap' }}>

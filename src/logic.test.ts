@@ -364,3 +364,23 @@ describe('Interior zone (controller not picked yet)', () => {
     expect(withAllZones({ id: 'm1', name: 'Mine', zones: old as never }).zones.interior.on).toBe(false);
   });
 });
+
+describe('Jeep', () => {
+  const { JEEP_DEFAULT, jeepEffective, jeepJobs } = require('./model/jeep');
+  const jeepUnder = { deviceId: 'J1', name: 'LEDBLE-1234', zone: 'under' as const, vehicle: 'jeep' as const, driverId: 'triones' };
+  test('Jeep controllers never get Mustang packets, and vice versa', () => {
+    expect(jobsFor(mode('show'), [jeepUnder])).toEqual([]);
+    expect(jeepJobs(JEEP_DEFAULT, [{ deviceId: 'M1', name: 'ELK-BLEDOB E7', zone: 'under' }])).toEqual([]);
+    expect(jeepJobs(JEEP_DEFAULT, [jeepUnder]).map((j: { deviceId: string }) => j.deviceId)).toEqual(['J1']);
+  });
+  test('underglow: red/blue never shows; under the lock it snaps off-police', () => {
+    const blue = { ...JEEP_DEFAULT, under: { ...JEEP_DEFAULT.under, color: 'blue' } };
+    expect(jeepEffective(blue, null).under.color).toBe('white');
+    const u = jeepEffective(blue, FL).under;
+    expect(isPoliceColor(rgbOf(u.color, u.custom))).toBe(false);
+  });
+  test('switch-panel lights are left as set', () => {
+    const on = { ...JEEP_DEFAULT, switches: JEEP_DEFAULT.switches.map((x: object) => ({ ...x, on: true })) };
+    expect(jeepEffective(on, FL).switches.every((x: { on: boolean }) => x.on)).toBe(true);
+  });
+});

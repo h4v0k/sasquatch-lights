@@ -28,3 +28,7 @@ Parked or at a show (private property): no rule found. Unverified.
 
 ## Other states often said to ban underglow while driving (unverified)
 California (color limits, not an outright ban), New York, New Jersey, Pennsylvania, Illinois, Massachusetts, Michigan, Virginia, Texas, Oregon. Research each before adding a rule set; until then they fail open (red/blue front block only).
+
+## Jeep (added 2026-11-29)
+- Underglow: same as the Mustang's underglow (red/blue always held back, snapped under the lock).
+- Switch-panel lights (front 7" and alley lights): the lock leaves them alone. Unverified: Florida limits auxiliary/off-road lamps on public roads; if those are aux driving or off-road lights, they may need to be off on the road. Revisit once we know what each light is.
