@@ -31,4 +31,4 @@ California (color limits, not an outright ban), New York, New Jersey, Pennsylvan
 
 ## Jeep (added 2026-11-29)
 - Underglow: same as the Mustang's underglow (red/blue always held back, snapped under the lock).
-- Switch-panel lights (front 7" and alley lights): the lock leaves them alone. Unverified: Florida limits auxiliary/off-road lamps on public roads; if those are aux driving or off-road lights, they may need to be off on the road. Revisit once we know what each light is.
+- Switch-panel lights (7" cubes, ditch pods, alley lights): never limited by the lock. havok does rescue work with the Jeep and needs them at any speed; his decision. Florida does restrict off-road/auxiliary lamps on public roads, so on-road use is on him, not enforced by the app.

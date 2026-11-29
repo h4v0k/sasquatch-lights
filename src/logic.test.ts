@@ -379,8 +379,24 @@ describe('Jeep', () => {
     const u = jeepEffective(blue, FL).under;
     expect(isPoliceColor(rgbOf(u.color, u.custom))).toBe(false);
   });
-  test('switch-panel lights are left as set', () => {
-    const on = { ...JEEP_DEFAULT, switches: JEEP_DEFAULT.switches.map((x: object) => ({ ...x, on: true })) };
-    expect(jeepEffective(on, FL).switches.every((x: { on: boolean }) => x.on)).toBe(true);
+  test('Road lock never touches panel lights (rescue work)', () => {
+    const on = { ...JEEP_DEFAULT, buttons: JEEP_DEFAULT.buttons.map((x: object) => ({ ...x, on: true })) };
+    expect(jeepEffective(on, FL).buttons).toEqual(on.buttons);
+  });
+  test('panel presses: toggle flips, tap flips white/amber, hold follows the finger', () => {
+    const { pressButton } = require('./model/jeep');
+    let j = pressButton(JEEP_DEFAULT, 'ditch');
+    expect(j.buttons.find((b: { id: string }) => b.id === 'ditch').on).toBe(true);
+    expect(pressButton(j, 'ditch', true).buttons.find((b: { id: string }) => b.id === 'ditch').on).toBe(true);
+    expect(pressButton(JEEP_DEFAULT, 'mode').amber).toBe(true);
+    j = { ...JEEP_DEFAULT, buttons: [...JEEP_DEFAULT.buttons, { id: 'horn', label: 'Horn', kind: 'hold', on: false, channel: 12 }] };
+    expect(pressButton(j, 'horn', true).buttons.at(-1).on).toBe(true);
+    expect(pressButton(pressButton(j, 'horn', true), 'horn', false).buttons.at(-1).on).toBe(false);
+  });
+  test('older saved Jeep state (switches) migrates, keeping the underglow', () => {
+    const { migrateJeep } = require('./model/jeep');
+    const m = migrateJeep({ under: { ...JEEP_DEFAULT.under, color: 'bronze' }, switches: [] });
+    expect(m.under.color).toBe('bronze');
+    expect(m.buttons.map((b: { id: string }) => b.id)).toEqual(['front7', 'ditch', 'alley', 'mode']);
   });
 });

@@ -42,7 +42,14 @@ havok's 2016 Jeep Wrangler JKU. A Mustang / Jeep switch at the top of the Lights
 
 | Light | Product | Control | Protocol |
 |---|---|---|---|
-| Underglow | Auxbeam RGB rock lights | Bluetooth app (older kits: HappyLighting; newer: Cool Motor) | Triones if HappyLighting (driver exists); unknown if Cool Motor. Assign in Setup as "Jeep underglow" |
-| Front 7" lights, alley lights | Auxbeam wireless switch panel | Panel (model TBD) | Unknown, not public. On/off switches designed ahead; nothing is sent until a driver exists (`JEEP_PANEL_CONNECTED`) |
+| Underglow | Auxbeam 8-pod RGB rock lights | Cool Motor app (confirmed) + RF remote | Not public: capture, then a driver. Assign in Setup as "Jeep underglow" |
+| Switch panel | Auxbeam AC-1200, 12 buttons | "Switch panel" app + panel + remote | Not public: capture. On/off only from the app; never change the panel's stored button modes |
+| 7" cubes | Auxbeam V-MAX 7" 228W cube pods | Panel button (TBD) | via panel |
+| Ditch lights | Auxbeam XP-Ultra 3" amber/white pods | Panel button (TBD) | via panel |
+| Alley lights | (TBD) | Panel button (TBD) | via panel |
+| White/amber mode | panel button set to single press | Panel button (TBD) | via panel; app sends one short press |
 
-The preview is a stand-in until there's a Jeep photo to cut out like the Mustang's.
+Button kinds: toggle (on/off), tap (one short press: the white/amber mode button; the app tracks white/amber as a best guess, which drifts if the mode is changed on the panel), hold (pressed only while held, for a horn). Road lock never limits panel lights: havok does rescue work with the Jeep (his call, 2026-11-29). Underglow keeps red/blue held back.
+
+Open: button-to-channel map; which pods the white/amber button changes (preview assumes the ditch lights).
+No Jeep preview for now: the photo cutout wasn't good enough (havok, 2026-11-29). Revisit with a clean cutout he provides.

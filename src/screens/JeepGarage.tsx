@@ -1,41 +1,39 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { colorName, screenHex } from '../model/colors';
-import { JEEP_PANEL_CONNECTED, type JeepState } from '../model/jeep';
+import { JEEP_PANEL_CONNECTED, type PanelButton } from '../model/jeep';
 import { activeRules, selectJeep, useStore } from '../store';
 import { ColorPicker } from '../ui/ColorPicker';
 import { ScrollLock } from '../ui/ColorWheel';
-import { Dot, Icon, Notice, Section, Toggle } from '../ui/parts';
+import { Btn, Dot, Icon, Notice, Section, Toggle } from '../ui/parts';
 import { Slider } from '../ui/Slider';
 import { C, S, T } from '../ui/theme';
 
-/**
- * Placeholder preview until there's a photo of the Jeep to cut out (like the Mustang's layers):
- * a black stage with the underglow pooled on the ground and the switch-panel lights as lamps.
- */
-function JeepPreview({ j }: { j: JeepState }) {
-  const glow = j.under.on ? screenHex(j.under.color, j.under.custom) : null;
-  const lvl = 0.35 + 0.65 * (j.under.brightness / 100);
-  const lit = (id: string) => j.switches.find((x) => x.id === id)?.on;
+/** One panel button row: a switch for toggles, a tap button for the mode button, press-and-hold for holds. */
+function ButtonRow({ b, amber, last, press }: { b: PanelButton; amber: boolean; last: boolean; press: (down?: boolean) => void }) {
+  const sub = b.channel ? `Panel button ${b.channel}` : 'Panel button not mapped yet';
   return (
-    <View
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel={`Jeep preview. Underglow ${j.under.on ? colorName(j.under.color) : 'off'}. ${j.switches.map((x) => `${x.label} ${x.on ? 'on' : 'off'}`).join('. ')}`}
-      style={{ borderRadius: 18, overflow: 'hidden', backgroundColor: '#000', aspectRatio: 1.5, alignItems: 'center', justifyContent: 'center' }}
-    >
-      {glow ? (
-        <View style={{ position: 'absolute', bottom: '14%', left: '8%', right: '8%', height: '16%', borderRadius: 999, backgroundColor: glow, opacity: 0.35 * lvl }} />
-      ) : null}
-      {glow ? (
-        <View style={{ position: 'absolute', bottom: '19%', left: '18%', right: '18%', height: '6%', borderRadius: 999, backgroundColor: glow, opacity: 0.8 * lvl }} />
-      ) : null}
-      <View style={{ alignItems: 'center' }}>
-        <Icon name="car-sport-outline" size={120} color="#3A3F45" />
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, paddingLeft: S.lg, paddingRight: S.sm, paddingVertical: S.sm, minHeight: 64, borderBottomWidth: last ? 0 : 1, borderBottomColor: C.line }}>
+      <Icon name={b.kind === 'tap' ? 'swap-horizontal' : b.on ? 'flashlight' : 'flashlight-outline'} color={b.on ? C.accent : C.muted} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={T.strong}>{b.label}</Text>
+        <Text style={T.sub}>{b.kind === 'tap' ? `Now ${amber ? 'amber' : 'white'} · ${sub}` : sub}</Text>
       </View>
-      {lit('front7') ? <View style={{ position: 'absolute', top: '44%', right: '20%', width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF', opacity: 0.9 }} /> : null}
-      {lit('alley') ? <View style={{ position: 'absolute', top: '26%', left: '30%', right: '30%', height: 8, borderRadius: 4, backgroundColor: '#FFFFFF', opacity: 0.85 }} /> : null}
-      <Text style={[T.small, { position: 'absolute', bottom: S.sm, color: '#6B7178' }]}>Preview stand-in until we have a Jeep photo</Text>
+      {b.kind === 'toggle' ? (
+        <Toggle value={b.on} label={`${b.label} power`} onChange={(on) => press(on)} />
+      ) : b.kind === 'tap' ? (
+        <Btn label={amber ? 'To white' : 'To amber'} onPress={() => press()} a11y={`${b.label}: switch to ${amber ? 'white' : 'amber'}`} />
+      ) : (
+        <Pressable
+          onPressIn={() => press(true)}
+          onPressOut={() => press(false)}
+          accessibilityRole="button"
+          accessibilityLabel={`${b.label}, press and hold`}
+          style={({ pressed }) => ({ minWidth: 88, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? C.accent : C.surface2 })}
+        >
+          <Text style={[T.strong, { fontSize: 16 }]}>Hold</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -54,8 +52,6 @@ export function JeepGarage() {
   return (
     <ScrollLock.Provider value={setScrollLocked}>
     <ScrollView scrollEnabled={!scrollLocked} contentContainerStyle={{ padding: S.lg, gap: S.xl, paddingBottom: S.xxl }}>
-      <JeepPreview j={eff} />
-
       <Section title="Underglow" hint={hasUnderCtl ? undefined : 'Auxbeam controller not added yet. Settings save now and go to the lights once it is added in Setup.'}>
         <View style={T.card}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -104,14 +100,10 @@ export function JeepGarage() {
         </View>
       </Section>
 
-      <Section title="Switch panel" hint={JEEP_PANEL_CONNECTED ? undefined : 'Not connected to the Auxbeam panel yet. Switches save here; the panel keeps working on its own until we map its signals.'}>
+      <Section title="Switch panel" hint={JEEP_PANEL_CONNECTED ? 'Road lock never limits these.' : 'Not connected to the AC-1200 yet. Buttons save here; the panel and its remote keep working on their own until we map its signals. Road lock never limits these.'}>
         <View style={T.card}>
-          {s.jeep.switches.map((x, i) => (
-            <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, paddingLeft: S.lg, paddingRight: S.sm, minHeight: 64, borderBottomWidth: i === s.jeep.switches.length - 1 ? 0 : 1, borderBottomColor: C.line }}>
-              <Icon name={x.on ? 'flashlight' : 'flashlight-outline'} color={x.on ? C.accent : C.muted} />
-              <Text style={[T.strong, { flex: 1 }]}>{x.label}</Text>
-              <Toggle value={x.on} label={`${x.label} power`} onChange={(on) => s.setJeepSwitch(x.id, on)} />
-            </View>
+          {s.jeep.buttons.map((b, i) => (
+            <ButtonRow key={b.id} b={b} amber={s.jeep.amber} last={i === s.jeep.buttons.length - 1} press={(down) => s.pressJeepButton(b.id, down)} />
           ))}
         </View>
       </Section>
