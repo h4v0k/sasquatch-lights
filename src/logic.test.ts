@@ -6,7 +6,7 @@ import { shownZones } from './model/known';
 import { driverById, guessDriver, packetsFor, parseTrionesStatus, TRIONES } from './protocol';
 import { ENGAGE_MPH, newTracker, onReading, onTick, RELEASE_MS } from './roadlock/motion';
 import { stateCode } from './roadlock/region';
-import { BASELINE, rulesFor } from './rules';
+import { BASELINE, rulesFor, type ZoneId } from './rules';
 import { lockActive } from './roadlock/lock';
 
 const hex = (b: number[]) => b.map((x) => x.toString(16).padStart(2, '0')).join(' ');
@@ -397,5 +397,51 @@ describe('reconnect finder connect timing', () => {
   it('connects the strongest signal first, unknown signal last', () => {
     const heard = new Map<string, number | null>([['far', -90], ['none', null], ['near', -40]]);
     expect(connectOrder(heard)).toEqual(['near', 'far', 'none']);
+  });
+});
+
+describe('interior patterns', () => {
+  const { nearestBasic, elkPattern, trionesPattern } = require('./protocol');
+  const FL = rulesFor('FL');
+  const withPattern = (zone: ZoneId) => editZone(mode('show'), zone, { pattern: 'breathe', speed: 80 }, false);
+
+  test('picks rounds to the seven built-in colors', () => {
+    expect(nearestBasic([255, 0, 0])).toBe('red');
+    expect(nearestBasic([140, 200, 40])).toBe('yellow'); // Sasquatch olive leans yellow-green → yellow bucket
+    expect(nearestBasic([0, 200, 255])).toBe('cyan');
+    expect(nearestBasic([230, 230, 220])).toBe('white');
+  });
+  test('ELK breathe red, then speed', () => {
+    expect(elkPattern('breathe', 80, [255, 0, 0])).toEqual([
+      [0x7e, 0x00, 0x03, 0x8b, 0x03, 0x00, 0x00, 0x00, 0xef],
+      [0x7e, 0x00, 0x02, 80, 0x00, 0x00, 0x00, 0x00, 0xef],
+    ]);
+  });
+  test('Triones fade, fastest speed is 0x01', () => {
+    expect(trionesPattern('fade', 100, [0, 0, 0])).toEqual([[0xbb, 0x25, 0x01, 0x44]]);
+  });
+  test('ELK pattern keeps its brightness command; Triones has none', () => {
+    const elk = packetsFor(driverById('elk-dob'), { on: true, rgb: [255, 0, 0], brightness: 40, pattern: 'jump', speed: 50 });
+    expect(elk).toHaveLength(4);
+    expect(packetsFor(TRIONES, { on: true, rgb: [255, 0, 0], brightness: 40, pattern: 'jump', speed: 50 })).toHaveLength(2);
+  });
+  test('patterns only reach interior controllers', () => {
+    const devs = [
+      { deviceId: 'u', name: 'ELK-BLEDOB E7', zone: 'under' as ZoneId },
+      { deviceId: 'i', name: 'ELK-BLEDOB 11', zone: 'interior' as ZoneId },
+    ];
+    const m = editZone(withPattern('interior'), 'under', { pattern: 'flash' }, false);
+    const jobs = jobsFor(m, devs);
+    const isEffect = (p: number[]) => p[0] === 0x7e && p[2] === 0x03;
+    expect(jobs.find((j) => j.deviceId === 'u')!.packets.some(isEffect)).toBe(false);
+    // Show mode interior is olive, which rounds to yellow: breathe yellow is 0x8e.
+    expect(jobs.find((j) => j.deviceId === 'i')!.packets.find(isEffect)![3]).toBe(0x8e);
+  });
+  test('Road lock turns patterns into a steady color', () => {
+    expect(clampToRules(withPattern('interior'), FL).zones.interior.pattern).toBeNull();
+    expect(modeMeetsRoadLock(withPattern('interior'), FL)).toBe(false);
+  });
+  test('Match all lights clears the pattern', () => {
+    expect(matchAll(withPattern('interior'), 'white', [255, 255, 255]).zones.interior.pattern).toBeNull();
   });
 });

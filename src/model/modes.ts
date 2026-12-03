@@ -1,5 +1,6 @@
 import { rulesFor, type ColorId, type RegionRules, type ZoneId } from '../rules';
 import { hsvToRgb, rgbOf, type Rgb } from './colors';
+import type { PatternId } from '../protocol/patterns';
 
 export const ZONES: ZoneId[] = ['head', 'tail', 'under', 'grille', 'engine', 'interior'];
 
@@ -25,8 +26,11 @@ export const ZONE_VIEW: Record<ZoneId, 'side' | 'front' | 'rear'> = {
   interior: 'rear', // top-down view into the cabin
 };
 
-/** v1 is solid colors only (no effects). */
-export type Zone = { on: boolean; color: ColorId; custom: Rgb; brightness: number };
+/** Zones whose controllers may run built-in patterns. The exterior stays solid colors. */
+export const PATTERN_ZONES: ZoneId[] = ['interior'];
+
+/** `pattern` missing or null = solid color. `speed` 0–100, higher = faster. */
+export type Zone = { on: boolean; color: ColorId; custom: Rgb; brightness: number; pattern?: PatternId | null; speed?: number };
 export type Mode = { id: string; name: string; builtin?: boolean; zones: Record<ZoneId, Zone> };
 
 const z = (on: boolean, color: ColorId, brightness = 100): Zone => ({ on, color, custom: [255, 122, 0], brightness });
@@ -66,14 +70,15 @@ export function modeMeetsRoadLock(m: Mode, rules: RegionRules | null): boolean {
     const a = m.zones[k], b = c.zones[k];
     if (!a.on && !b.on) return true;
     const ra = rgbOf(a.color, a.custom), rb = rgbOf(b.color, b.custom);
-    return a.on === b.on && a.brightness === b.brightness && ra.every((v, i) => v === rb[i]);
+    return a.on === b.on && a.brightness === b.brightness && (a.pattern ?? null) === (b.pattern ?? null) && ra.every((v, i) => v === rb[i]);
   });
 }
 
 /**
  * Snaps the lights to the Road lock rules: headlights white and on, taillights red and on, accents kept
  * as they are unless red or blue, which move to the nearest allowed hue (red to orange or pink, blue to
- * cyan or purple) at the same saturation and brightness. Nothing is switched to a different mode.
+ * cyan or purple) at the same saturation and brightness. Patterns go back to a steady color (no flashing
+ * while driving). Nothing is switched to a different mode.
  */
 export function clampToRules(m: Mode, rules: RegionRules | null): Mode {
   if (!rules) return m;
@@ -82,7 +87,7 @@ export function clampToRules(m: Mode, rules: RegionRules | null): Mode {
     const r = rules.zones[k];
     const cur = zones[k];
     if (!r.allowed) { zones[k] = { ...cur, on: false }; continue; }
-    const next: Zone = { ...cur, on: r.mustBeOn ? true : cur.on, brightness: Math.min(cur.brightness, r.maxBrightness) };
+    const next: Zone = { ...cur, on: r.mustBeOn ? true : cur.on, brightness: Math.min(cur.brightness, r.maxBrightness), pattern: null };
     if (r.palette === 'white') next.color = 'white';
     else if (r.palette === 'red') next.color = 'red';
     else {
@@ -125,7 +130,7 @@ export function matchAll(m: Mode, color: ColorId, custom: Rgb): Mode {
   const police = isPoliceColor(rgbOf(color, custom));
   for (const k of ZONES) {
     if (FRONT_ZONES.includes(k) && police) { zones[k] = { ...zones[k], on: true }; continue; }
-    zones[k] = { ...zones[k], on: true, color, custom };
+    zones[k] = { ...zones[k], on: true, color, custom, pattern: null };
   }
   return { ...m, zones };
 }

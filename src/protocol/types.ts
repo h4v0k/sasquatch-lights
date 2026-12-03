@@ -1,6 +1,8 @@
 // A driver turns intents into bytes. It never touches Bluetooth itself:
 // the BLE layer finds the write characteristic named in `write` and sends the bytes.
 
+import type { PatternId } from './patterns';
+
 export type Bytes = number[];
 
 export interface LightDriver {
@@ -20,6 +22,8 @@ export interface LightDriver {
   color(r: number, g: number, b: number): Bytes;
   /** brightness is 0–100. Null when the device has no brightness command (scale RGB instead). */
   brightness: ((pct: number) => Bytes) | null;
+  /** Built-in pattern packets (the box animates on its own). Missing = solid colors only. */
+  pattern?: (p: PatternId, speed: number, rgb: [number, number, number]) => Bytes[];
   /** Minimum gap between writes to one device. */
   writeGapMs: number;
 }

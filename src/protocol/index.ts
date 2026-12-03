@@ -4,6 +4,8 @@ import { ELK_DRIVERS } from './elkbledom';
 import { TRIONES } from './triones';
 
 export * from './types';
+export * from './patterns';
+import type { PatternId } from './patterns';
 export { TRIONES, parseTrionesStatus, TRIONES_STATUS_QUERY } from './triones';
 
 export const DRIVERS: LightDriver[] = [...ELK_DRIVERS, TRIONES];
@@ -31,8 +33,17 @@ export function guessDriver(name: string | null | undefined): LightDriver {
  * The packets to bring a zone to a state. Brightness goes native when the driver has it,
  * otherwise RGB is scaled (Triones).
  */
-export function packetsFor(d: LightDriver, s: { on: boolean; rgb: [number, number, number]; brightness: number }) {
+export function packetsFor(
+  d: LightDriver,
+  s: { on: boolean; rgb: [number, number, number]; brightness: number; pattern?: PatternId | null; speed?: number },
+) {
   if (!s.on) return [d.off()];
+  // A pattern on a box that can run it; anything else falls back to the solid color.
+  if (s.pattern && d.pattern) {
+    const p = d.pattern(s.pattern, s.speed ?? 50, s.rgb);
+    // Triones built-in modes have no brightness control; ELK applies its brightness on top.
+    return d.brightness ? [d.on(), ...p, d.brightness(s.brightness)] : [d.on(), ...p];
+  }
   const [r, g, b] = s.rgb;
   if (d.brightness) return [d.on(), d.color(r, g, b), d.brightness(s.brightness)];
   const k = s.brightness / 100;

@@ -2,6 +2,7 @@
 // Assumed for the Auto Addict Heritage X head and taillights. Unverified on havok's hardware.
 import { clampByte } from './types';
 import type { Bytes, LightDriver } from './types';
+import { trionesPattern } from './patterns';
 
 export const TRIONES: LightDriver = {
   id: 'triones',
@@ -12,6 +13,7 @@ export const TRIONES: LightDriver = {
   off: () => [0xcc, 0x24, 0x33],
   color: (r, g, b) => [0x56, clampByte(r), clampByte(g), clampByte(b), 0x00, 0xf0, 0xaa],
   brightness: null, // no native command: scale RGB before calling color()
+  pattern: trionesPattern,
   writeGapMs: 150,
 };
 

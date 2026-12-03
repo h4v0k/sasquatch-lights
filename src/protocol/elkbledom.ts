@@ -2,6 +2,7 @@
 // Assumed for the three OPT7 Aura Pro boxes. Unverified on havok's hardware.
 import { clampByte, clampPct } from './types';
 import type { Bytes, LightDriver } from './types';
+import { elkPattern } from './patterns';
 
 type Spec = {
   id: string;
@@ -25,6 +26,7 @@ const make = (s: Spec): LightDriver => ({
   off: () => [...s.off],
   color: (r, g, b) => s.color(clampByte(r), clampByte(g), clampByte(b)),
   brightness: (pct) => s.bri(clampPct(pct)),
+  pattern: elkPattern,
   writeGapMs: s.gap ?? 150,
 });
 

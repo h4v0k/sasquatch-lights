@@ -3,13 +3,14 @@ import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { colorName } from '../model/colors';
 import { knownFor, PLANNED_ZONES } from '../model/known';
-import { FRONT_ZONES, ZONE_LABEL, ZONE_VIEW } from '../model/modes';
+import { FRONT_ZONES, PATTERN_ZONES, ZONE_LABEL, ZONE_VIEW } from '../model/modes';
+import { PATTERNS, patternLabel, patternUsesColor } from '../protocol/patterns';
 import { type ZoneId } from '../rules';
 import { activeRules, selectEffective, useStore } from '../store';
 import { CarPreview } from '../ui/CarPreview';
 import { ColorPicker } from '../ui/ColorPicker';
 import { ScrollLock } from '../ui/ColorWheel';
-import { Notice, Section, ToggleRow } from '../ui/parts';
+import { Btn, Notice, Section, ToggleRow } from '../ui/parts';
 import { S, T } from '../ui/theme';
 
 /** One light: power, brightness, color. Edits save into the active mode. */
@@ -35,6 +36,9 @@ export function ZoneScreen({ zone }: { zone: ZoneId }) {
   else if (colorFixed) msg = `Road lock is on: ${rule!.note.toLowerCase()}. Your color comes back when you park.`;
   else if (rule) msg = 'Road lock is on: red and blue are held back until you park.';
   const syncOn = s.sync && !rules;
+  const canPattern = PATTERN_ZONES.includes(zone);
+  const pattern = saved.pattern ?? null; // what's saved; the lock shows steady while driving
+  const speed = saved.speed ?? 50;
 
   return (
     <ScrollLock.Provider value={setScrollLocked}>
@@ -61,6 +65,50 @@ export function ZoneScreen({ zone }: { zone: ZoneId }) {
         </View>
         {maxBri < 100 ? <Text style={T.sub}>Capped at {maxBri}% while locked.</Text> : null}
       </Section>
+
+      {canPattern ? (
+        <Section title="Pattern" right={<Text style={T.body}>{pattern ? patternLabel(pattern) : 'Solid'}</Text>}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
+            <Btn
+              label="Solid"
+              kind={!pattern ? 'chipOn' : 'chip'}
+              disabled={offByRule}
+              onPress={() => s.editActiveZone(zone, { pattern: null })}
+            />
+            {PATTERNS.map((p) => (
+              <Btn
+                key={p.id}
+                label={p.label}
+                kind={pattern === p.id ? 'chipOn' : 'chip'}
+                disabled={offByRule}
+                onPress={() => s.editActiveZone(zone, { pattern: p.id, on: true })}
+              />
+            ))}
+          </View>
+          {pattern ? (
+            <>
+              <Text style={T.body}>Speed</Text>
+              <View style={[T.card, { paddingHorizontal: S.sm, paddingVertical: S.xs }]}>
+                <Slider
+                  minimumValue={0}
+                  maximumValue={100}
+                  step={5}
+                  value={speed}
+                  disabled={offByRule || !z.on}
+                  onSlidingComplete={(v) => s.editActiveZone(zone, { speed: Math.round(v) })}
+                  accessibilityLabel={`${ZONE_LABEL[zone]} pattern speed`}
+                />
+              </View>
+              <Text style={T.sub}>
+                {patternUsesColor(pattern)
+                  ? `${patternLabel(pattern)} uses the color below, rounded to the nearest of the seven colors the controllers have built in.`
+                  : `${patternLabel(pattern)} runs through all the colors, so the color below isn't used.`}
+              </Text>
+            </>
+          ) : null}
+          {rules && pattern ? <Text style={T.sub}>Road lock is on: steady color while driving. The pattern comes back when you park.</Text> : null}
+        </Section>
+      ) : null}
 
       <ToggleRow
         title="Use this color on every light"

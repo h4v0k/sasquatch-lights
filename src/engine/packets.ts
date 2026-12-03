@@ -1,6 +1,6 @@
 import { driverById, guessDriver, packetsFor, type Bytes, type LightDriver } from '../protocol';
 import { rgbOf, type Rgb } from '../model/colors';
-import type { Mode } from '../model/modes';
+import { PATTERN_ZONES, type Mode } from '../model/modes';
 import type { ZoneId } from '../rules';
 
 /** A controller the user has assigned to a zone. One zone can have several (e.g. left and right headlights). */
@@ -27,7 +27,8 @@ export function jobsFor(mode: Mode, devices: Assigned[]): Job[] {
   return devices.filter((a) => (a.vehicle ?? 'mustang') === 'mustang').map((a) => {
     const z = mode.zones[a.zone];
     const driver = driverFor(a);
-    return { deviceId: a.deviceId, driver, packets: packetsFor(driver, { on: z.on, rgb: fullDrive(rgbOf(z.color, z.custom)), brightness: z.brightness }) };
+    const pattern = PATTERN_ZONES.includes(a.zone) ? z.pattern ?? null : null;
+    return { deviceId: a.deviceId, driver, packets: packetsFor(driver, { on: z.on, rgb: fullDrive(rgbOf(z.color, z.custom)), brightness: z.brightness, pattern, speed: z.speed }) };
   });
 }
 

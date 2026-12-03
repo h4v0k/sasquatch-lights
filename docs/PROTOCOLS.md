@@ -85,3 +85,17 @@ After install:
 4. Then drop `interior` from `PLANNED_ZONES`.
 
 Some ambient kits are addressable/multi-zone (dash, doors, footwells on separate channels). If so, decide then whether Interior stays one zone or splits.
+
+## Built-in patterns (interior only, added 2026-12-03)
+
+One shared list in `src/protocol/patterns.ts`, so every controller on the Interior zone runs the same pattern. Single-color patterns use the zone's color rounded to the seven built-in colors (red, green, blue, yellow, cyan, magenta, white; same order in both families).
+
+| Pattern | ELK effect (`7e 00 03 MM 03 00 00 00 ef`) | Triones (`bb MM SS 44`) |
+|---|---|---|
+| Breathe (color) | `8b`–`91` | `26`–`2c` |
+| Color fade | `8a` | `25` |
+| Color jump | `88` | `38` |
+| Flash (color) | `96`–`9c` | `31`–`37` |
+| Rainbow flash | `95` | `30` |
+
+ELK speed: `7e 00 02 SS 00 00 00 00 ef`, 0–100. Triones SS: `01` fastest, capped at `80` slowest. Unverified on the interior boxes: if a pattern does nothing or the wrong thing, check the vendor app's writes and fix the table.
