@@ -49,7 +49,10 @@ jobs:
         # From April 2027 App Store Connect only accepts builds from the iOS 27 SDK (Xcode 27) or later (ITMS-90725).
         run: |
           ls -d /Applications/Xcode*.app
+          for a in /Applications/Xcode*.app; do echo "$a: $(defaults read "$a/Contents/Info" CFBundleShortVersionString 2>/dev/null)"; done
           X=$(ls -d /Applications/Xcode_2[7-9]*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          # The unversioned Xcode.app is sometimes the newest one.
+          if [ -z "$X" ] && defaults read /Applications/Xcode.app/Contents/Info CFBundleShortVersionString 2>/dev/null | grep -q '^2[7-9]'; then X=/Applications/Xcode.app; fi
           [ -n "$X" ] || { echo "::error title=No Xcode 27::This runner has no Xcode 27+; App Store Connect rejects older SDKs from April 2027."; exit 1; }
           sudo xcode-select -s "$X" && xcodebuild -version
 
