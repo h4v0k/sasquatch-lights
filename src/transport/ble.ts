@@ -2,7 +2,7 @@ import { PermissionsAndroid, Platform } from 'react-native';
 import { BleManager, State, type Device, type Subscription } from 'react-native-ble-plx';
 import type { Bytes } from '../protocol';
 import { backoffMs, hex, shortUuid, sleep, toBase64 } from './bytes';
-import { DIRECT_FALLBACK_MS, DIRECT_RETRIES, FIND_SCAN_MS, scanBudget } from './finder';
+import { DIRECT_FALLBACK_MS, DIRECT_RETRIES, FIND_SCAN_MS, connectOrder, connectTimeout, scanBudget } from './finder';
 import type { FoundDevice, LightTransport, LinkState, LogLine } from './types';
 
 type Writable = { service: string; char: string; noResponse: boolean };
@@ -46,13 +46,17 @@ export class BleTransport implements LightTransport {
   /** Bumped on every scan start, so the finder only stops its own scan. */
   private scanToken = 0;
   private inFlight = 0;
+  /** When any scan last heard each device: decides the connect timeout. */
+  private lastSeen = new Map<string, number>();
+  private findSoon: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     this.manager.onStateChange((s) => {
       const was = this.powered;
       this.powered = s === State.PoweredOn;
       if (s === State.PoweredOff) this.add('Bluetooth is off. Turn it on to reach the lights.');
-      if (this.powered && !was) for (const id of this.links.keys()) this.kick(id, 0);
+      // Bluetooth just came on (or the app just started): one scan finds every light, then connects.
+      if (this.powered && !was) this.scheduleFind();
     }, true);
     setInterval(() => void this.findTick(), 3000);
   }
@@ -78,26 +82,43 @@ export class BleTransport implements LightTransport {
     const waiting = [...this.links.entries()].filter(([, l]) => l.state !== 'connected' && !l.busy && !l.retry);
     if (waiting.length === 0) return;
     const now = Date.now();
-    // Slow fallback: a direct try for any box the finder hasn't heard in a while.
-    for (const [id, l] of waiting) if (now - l.lastTry >= DIRECT_FALLBACK_MS) this.kick(id, 0);
-    const ids = new Set(waiting.map(([id]) => id));
-    const heard = new Set<string>();
+    // Slow fallback: a direct try for any box that was tried before and hasn't been heard in a while.
+    // Never-tried lights (app start) wait for this scan instead of queueing blind 10-second connects.
+    for (const [id, l] of waiting) if (l.lastTry > 0 && now - l.lastTry >= DIRECT_FALLBACK_MS) this.kick(id, 0);
+    const ids = new Set(waiting.filter(([, l]) => !l.retry && !l.busy).map(([id]) => id));
+    if (ids.size === 0) return;
+    const heard = new Map<string, number | null>();
     this.finding = true;
     try {
       const started = this.startScan((err, d) => {
-        if (!err && d && ids.has(d.id)) heard.add(d.id);
+        if (err || !d) return;
+        this.lastSeen.set(d.id, Date.now());
+        if (ids.has(d.id)) heard.set(d.id, d.rssi ?? null);
       });
       if (!started) return;
       const mine = this.scanToken;
-      await sleep(FIND_SCAN_MS);
+      // Stop as soon as every missing light has been heard instead of always listening the full window.
+      const until = Date.now() + FIND_SCAN_MS;
+      while (Date.now() < until && heard.size < ids.size && this.scanToken === mine) await sleep(100);
       if (this.scanToken === mine) this.manager.stopDeviceScan();
     } finally {
       this.finding = false;
     }
-    for (const id of heard) {
+    for (const id of connectOrder(heard)) {
       this.add(`${this.label(id)}: heard it, connecting`);
       this.kick(id, 0);
     }
+    // First pass only: lights the scan didn't hear still get one quick direct try, after the ones it did.
+    for (const id of ids) {
+      const l = this.links.get(id);
+      if (l && !heard.has(id) && l.lastTry === 0) this.kick(id, 0);
+    }
+  }
+
+  /** Runs the finder right away (debounced, so a burst of connect() calls at startup shares one scan). */
+  private scheduleFind() {
+    if (this.findSoon) clearTimeout(this.findSoon);
+    this.findSoon = setTimeout(() => { this.findSoon = null; void this.findTick(); }, 150);
   }
 
   // ---------- permissions ----------
@@ -133,6 +154,7 @@ export class BleTransport implements LightTransport {
         if (!d) return;
         const name = d.localName ?? d.name ?? null;
         if (name) this.names.set(d.id, name);
+        this.lastSeen.set(d.id, Date.now());
         onFound({ id: d.id, name, rssi: d.rssi ?? null });
       });
       if (!ok) onError?.('Bluetooth is resting after a lot of scans. Try again in 30 seconds.');
@@ -156,7 +178,9 @@ export class BleTransport implements LightTransport {
       this.setState(deviceId, 'error', 'Bluetooth permission is off');
       return;
     }
-    this.kick(deviceId, 0);
+    // During a user scan (Devices screen) the finder stays out of the way, so connect directly.
+    if (this.userScanning) this.kick(deviceId, 0);
+    else this.scheduleFind();
   }
 
   async disconnect(deviceId: string) {
@@ -200,7 +224,8 @@ export class BleTransport implements LightTransport {
         await this.manager.cancelDeviceConnection(id).catch(() => undefined);
         await sleep(400);
       }
-      const d: Device = await this.manager.connectToDevice(id, { timeout: 10000, autoConnect: false });
+      const timeout = connectTimeout(this.lastSeen.get(id), Date.now());
+      const d: Device = await this.manager.connectToDevice(id, { timeout, autoConnect: false });
       await d.discoverAllServicesAndCharacteristics();
       const chars = new Map<string, Writable>();
       for (const s of await d.services()) {

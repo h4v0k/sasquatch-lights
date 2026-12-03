@@ -384,3 +384,18 @@ describe('Jeep', () => {
     expect(jeepEffective(on, FL).switches.every((x: { on: boolean }) => x.on)).toBe(true);
   });
 });
+
+describe('reconnect finder connect timing', () => {
+  const { connectTimeout, connectOrder, HEARD_TIMEOUT_MS, BLIND_TIMEOUT_MS, HEARD_FRESH_MS } = require('./transport/finder');
+  it('gives a recently heard light the long timeout', () => {
+    expect(connectTimeout(1000, 1000 + HEARD_FRESH_MS - 1)).toBe(HEARD_TIMEOUT_MS);
+  });
+  it('fails fast on a light nobody heard', () => {
+    expect(connectTimeout(undefined, 5000)).toBe(BLIND_TIMEOUT_MS);
+    expect(connectTimeout(1000, 1000 + HEARD_FRESH_MS)).toBe(BLIND_TIMEOUT_MS);
+  });
+  it('connects the strongest signal first, unknown signal last', () => {
+    const heard = new Map<string, number | null>([['far', -90], ['none', null], ['near', -40]]);
+    expect(connectOrder(heard)).toEqual(['near', 'far', 'none']);
+  });
+});
