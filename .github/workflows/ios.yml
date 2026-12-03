@@ -5,7 +5,7 @@ name: iPhone (TestFlight)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, xcode27-test]
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     defaults:
       run:
@@ -46,11 +46,11 @@ jobs:
 
       - name: Pick Xcode
         if: steps.secrets.outputs.ready == 'true'
-        # App Store Connect only accepts builds from the iOS 26 SDK (Xcode 26) or later.
+        # From April 2027 App Store Connect only accepts builds from the iOS 27 SDK (Xcode 27) or later (ITMS-90725).
         run: |
           ls -d /Applications/Xcode*.app
-          X=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
-          [ -n "$X" ] || { echo "::error title=No Xcode 26::This runner has no Xcode 26+; App Store Connect rejects older SDKs."; exit 1; }
+          X=$(ls -d /Applications/Xcode_2[7-9]*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          [ -n "$X" ] || { echo "::error title=No Xcode 27::This runner has no Xcode 27+; App Store Connect rejects older SDKs from April 2027."; exit 1; }
           sudo xcode-select -s "$X" && xcodebuild -version
 
       - name: Install
@@ -95,7 +95,8 @@ jobs:
           test -d "$RUNNER_TEMP/app.xcarchive"
 
       - name: Sign and upload to TestFlight
-        if: steps.secrets.outputs.ready == 'true'
+        # Test branches only prove the archive builds; only main uploads.
+        if: steps.secrets.outputs.ready == 'true' && github.ref == 'refs/heads/main'
         run: |
           set -o pipefail
           sed "s/__TEAM_ID__/$TEAM_ID/" ci/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
